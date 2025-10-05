@@ -1,8 +1,31 @@
 // src/other/useAsteroidStore.js
 import { create } from 'zustand';
-import axios from 'axios';
+import { fetchNeoBrowsePage, mapNeoItemToAsteroid } from './nasaClient';
 
-const BACKEND_BASE = import.meta.env.VITE_API_BASE || 'https://meteor-madness-2pa1.onrender.com';
+const CACHE_KEY = 'neo_asteroids_cache_v1';
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const PAGE_SIZE = 20;
+const MAX_PAGES = 3; // adjust if you want more data
+
+function loadFromCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.timestamp || !Array.isArray(parsed.data)) return null;
+    const isFresh = Date.now() - parsed.timestamp < CACHE_TTL_MS;
+    if (!isFresh) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function saveToCache(data) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data }));
+  } catch {}
+}
 
 const useAsteroidStore = create((set, get) => ({
   // --- state ---
@@ -23,6 +46,7 @@ const useAsteroidStore = create((set, get) => ({
   asteroids: [],
   selectedAsteroid: null,
   loadingAsteroids: false,
+  loadError: null,
 
   // --- setters ---
   setType: (type) => set({ type }),
@@ -62,41 +86,70 @@ const useAsteroidStore = create((set, get) => ({
   },
 
   fetchAsteroids: async () => {
-    set({ loadingAsteroids: true });
+    set({ loadingAsteroids: true, loadError: null });
     try {
-      const res = await axios.get(`${BACKEND_BASE}/api/asteroids`);
-      set({ asteroids: res.data || [], loadingAsteroids: false });
-      console.log(`fetchAsteroids: loaded ${res.data?.length ?? 0}`);
+      const cached = loadFromCache();
+      if (cached && cached.length) {
+        set({ asteroids: cached, loadingAsteroids: false });
+        return;
+      }
+
+      let page = 0;
+      let totalPages = 1;
+      const collected = [];
+
+      while (page < totalPages && page < MAX_PAGES) {
+        const json = await fetchNeoBrowsePage(page, PAGE_SIZE);
+        totalPages = json?.page?.total_pages ?? totalPages;
+        const mapped = (json?.near_earth_objects || []).map(mapNeoItemToAsteroid);
+        collected.push(...mapped);
+        page++;
+      }
+
+      saveToCache(collected);
+      set({ asteroids: collected, loadingAsteroids: false });
     } catch (err) {
       console.error('fetchAsteroids error', err);
-      set({ loadingAsteroids: false });
+      const fallback = loadFromCache();
+      if (fallback) {
+        set({ asteroids: fallback, loadingAsteroids: false, loadError: null });
+      } else {
+        set({ loadingAsteroids: false, loadError: (err && err.message) || 'Failed to load asteroids' });
+      }
     }
   },
 
   // --- fetch details for a selected asteroid ---
   fetchAsteroidDetails: async (name) => {
     if (!name) return;
-    try {
-      const res = await axios.get(`${BACKEND_BASE}/api/asteroids/${encodeURIComponent(name)}`);
-      const data = res.data;
-
-      // Use size directly from API (diameter/2)
-      const size = Number(data.size) || 1;
-
-      set({
-        selectedAsteroid: data,
-        speed: Number(data.speed) || 0,
-        size,
-        xdistance: 100, // constant
-        ydistance: 50,  // constant
-        zdistance: 0,   // constant
-        distance: Number(data.missDistance) || 0,
-      });
-
-      console.log('fetchAsteroidDetails -> set state for', name, { speed: data.speed, size, position: { x:100, y:50, z:0 } });
-    } catch (err) {
-      console.error('fetchAsteroidDetails error', err);
+    const s = get();
+    const list = s.asteroids || [];
+    const found = list.find(a => a.name === name);
+    if (!found) {
+      console.warn('Asteroid not found in current list:', name);
+      return;
     }
+
+    const size = Number(found.diameter) / 2 || 1; // km radius
+
+    set({
+      selectedAsteroid: {
+        name: found.name,
+        speed: found.relativeVelocity,
+        size,
+        orbitBody: found.orbitBody,
+        closeApproachDate: found.closeApproachDate,
+        missDistance: found.missDistance,
+      },
+      speed: Number(found.relativeVelocity) || 0,
+      size,
+      xdistance: 100,
+      ydistance: 50,
+      zdistance: 0,
+      distance: Number(found.missDistance) || 0,
+    });
+
+    console.log('fetchAsteroidDetails -> set state for', name, { speed: found.relativeVelocity, size });
   },
 }));
 

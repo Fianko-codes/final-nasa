@@ -1,7 +1,6 @@
 import { useState,useEffect } from "react";
 import AsteroidDetails from "./AsteroidDetails";
-import ImpactAnalysis from "./ImpactAnalysis";
-import Globe from "./globe.jsx";
+// ImpactAnalysis and Globe are not used here; removing unused imports
 import useAsteroidStore from "../other/useAsteroidStore";
 
 export default function SimpleToggleSidebar() {
