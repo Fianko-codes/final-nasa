@@ -119,7 +119,7 @@ export default function OrbitSimulation() {
 
     // Asteroid
     const asteroidGeo = new THREE.SphereGeometry(radAst, 15, 7);
-    const asteroidMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    const asteroidMat = new THREE.MeshStandardMaterial({ color: 0x999999 });
     const asteroid = new THREE.Mesh(asteroidGeo, asteroidMat);
     scene.add(asteroid);
 
