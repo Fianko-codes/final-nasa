@@ -105,8 +105,10 @@ export default function OrbitSimulation() {
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
     // Earth
+    const texLoader = new THREE.TextureLoader();
+    const earthTex = texLoader.load('/earth_texture.jpg');
     const earthGeo = new THREE.SphereGeometry(radEarth, 64, 32);
-    const earthMat = new THREE.MeshStandardMaterial({ color: 0x2233ff });
+    const earthMat = new THREE.MeshStandardMaterial({ map: earthTex });
     const earth = new THREE.Mesh(earthGeo, earthMat);
     scene.add(earth);
 
