@@ -16,6 +16,6 @@ export default defineConfig({
     }),tailwindcss()
   ],
   define: {
-    CESIUM_BASE_URL: JSON.stringify("/public/Cesium"),
+    CESIUM_BASE_URL: JSON.stringify("/Cesium"),
   },
 });

@@ -279,8 +279,9 @@ export default function MeteorLauncher() {
     // Handle globe clicks
     const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     handler.setInputAction(function (click) {
+      if (!viewer || viewer.isDestroyed?.()) return;
       const cartesian = viewer.camera.pickEllipsoid(
-        click.position,
+        click?.position,
         viewer.scene.globe.ellipsoid
       );
       if (cartesian) {
@@ -288,7 +289,8 @@ export default function MeteorLauncher() {
         const longitude = Cesium.Math.toDegrees(cartographic.longitude);
         const latitude = Cesium.Math.toDegrees(cartographic.latitude);
         launchMeteor(longitude, latitude);
-        document.getElementById("tutorial_text").style.display="none"
+        const tutEl = document.getElementById("tutorial_text");
+        if (tutEl) tutEl.style.display = "none";
         
       
         
@@ -324,7 +326,7 @@ export default function MeteorLauncher() {
     >
       Reset
     </button>
-    <div className="absolute z-999 hidden" id="impactscreen">
+    <div className="absolute z-[999] hidden" id="impactscreen">
   <ImpactResultsSidebar/>
 </div>
   <div ref={viewerRef} style={{ width: "100%", height: "100vh" }} />
